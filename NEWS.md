@@ -1,3 +1,5 @@
+# fancr (development version)
+
 # fancr 0.5.1
 
 * update `fanc_cave_query()` and `banc_cave_query()` to match changes in the 
