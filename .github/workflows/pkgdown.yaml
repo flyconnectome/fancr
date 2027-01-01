@@ -16,20 +16,19 @@ permissions: read-all
 jobs:
   pkgdown:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     # Only restrict concurrency for non-PR jobs
     concurrency:
       group: pkgdown-${{ github.event_name != 'pull_request' || github.run_id }}
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       CHUNKEDGRAPH_SECRET: ${{ secrets.CHUNKEDGRAPH_SECRET }}
-      FLYTABLE_TOKEN: ${{ secrets.FLYTABLE_TOKEN }}
-      RETICULATE_MINICONDA_PYTHON_VERSION: 3.8
+      RETICULATE_MINICONDA_PYTHON_VERSION: "3.10.14"
       RGL_USE_NULL: TRUE
-
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - uses: r-lib/actions/setup-pandoc@v2
 
@@ -42,18 +41,19 @@ jobs:
           extra-packages: any::pkgdown, catmaid=natverse/rcatmaid, local::.
           needs: website
 
-      - name: Install fafbseg + python
+      - name: Install fafbseg Python modules
         run: |
-          pak::local_install()
           library(fafbseg)
+          simple_python()
           simple_python(pkgs = 'fafbseg')
-          # simple_python('none', pkgs = 'caveclient==5.15.2')
-          # simple_python('none', pkgs = 'pyarrow==12.0.1')
-          dr_fafbseg()
+          py <- reticulate::py_config()$python
+          cat(sprintf("RETICULATE_PYTHON=%s\n", py), file = Sys.getenv("GITHUB_ENV"), append = TRUE)
         shell: Rscript {0}
 
-      - name: writetoken
-        run: fafbseg::flywire_set_token(token=Sys.getenv("CHUNKEDGRAPH_SECRET"))
+      - name: Set CAVE token
+        run: |
+          fafbseg::flywire_set_token(token=Sys.getenv("CHUNKEDGRAPH_SECRET"))
+          fafbseg::dr_fafbseg()
         shell: Rscript {0}
 
       - name: Build site
@@ -62,7 +62,7 @@ jobs:
 
       - name: Deploy to GitHub pages 🚀
         if: github.event_name != 'pull_request'
-        uses: JamesIves/github-pages-deploy-action@v4.5.0
+        uses: JamesIves/github-pages-deploy-action@d92aa235d04922e8f08b40ce78cc5442fcfbfa2f # v4.8.0
         with:
           clean: false
           branch: gh-pages
